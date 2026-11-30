@@ -78,7 +78,7 @@ jobs:
       security-events: write
     uses: Noahffiliation/.github/.github/workflows/reusable-python-ci.yml@main
     with:
-      python-version: "3.12.3"
+      python-version: "3.15.2"
       test-docker: true
     secrets: inherit
 ```

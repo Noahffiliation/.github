@@ -6,7 +6,7 @@ on:
       python-version:
         description: "Python version to use"
         required: false
-        default: "3.12.3"
+        default: "3.15.2"
         type: string
       test-docker:
         description: "Whether to validate Dockerfile build, scan for vulnerabilities/malware, and generate SBOM"
