@@ -56,8 +56,8 @@ jobs:
         continue-on-error: true
         run: ./gradlew spotlessCheck
 
-      - name: Run Android Lint
-        run: ./gradlew lintDebug
+      - name: Run Android Lint, Unit Tests, JaCoCo Coverage & Build Debug APK
+        run: ./gradlew lintDebug testDebugUnitTest jacocoTestReport assembleDebug
 
       - name: Upload Lint SARIF to GitHub Security
         if: always() && !github.event.repository.private
@@ -67,18 +67,12 @@ jobs:
           sarif_file: app/build/reports/lint-results-debug.sarif
           category: android-lint
 
-      - name: Run Unit Tests & JaCoCo Coverage
-        run: ./gradlew testDebugUnitTest jacocoTestReport
-
       - name: SonarCloud Analysis
         if: env.SONAR_TOKEN != ''
         env:
           SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: ./gradlew sonar --info
-
-      - name: Build Debug APK
-        run: ./gradlew assembleDebug
 
       - name: Upload Debug APK
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

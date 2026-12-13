@@ -67,6 +67,7 @@ jobs:
         run: |
           if [ -f uv.lock ]; then
             uv sync --all-groups
+            echo "UV_NO_SYNC=1" >> "$GITHUB_ENV"
           else
             uv pip install --system ruff mypy
             if [ -f requirements.txt ]; then uv pip install --system -r requirements.txt; fi
@@ -128,6 +129,7 @@ jobs:
         run: |
           if [ -f uv.lock ]; then
             uv sync --all-groups
+            echo "UV_NO_SYNC=1" >> "$GITHUB_ENV"
           else
             uv pip install --system pytest pytest-cov pytest-asyncio
             if [ -f requirements.txt ]; then uv pip install --system -r requirements.txt; fi
@@ -269,6 +271,7 @@ jobs:
           output-file: 'grype-results.sarif'
           severity-cutoff: high
           only-fixed: true
+          fail-build: true
           cache-db: true
           add-cpes-if-none: true
 
@@ -289,18 +292,6 @@ jobs:
           path: grype-results.sarif
           retention-days: 14
 
-      - name: Verify No Fixable High or Critical Vulnerabilities
-        uses: anchore/scan-action@11983a512817154c80a9db660c1a184be7513ed6 # v7.4.3
-        env:
-          GRYPE_DB_MAX_UPDATE_CHECK_FREQUENCY: 0s
-          GRYPE_DB_AUTO_UPDATE: "true"
-        with:
-          image: ${{ steps.img-config.outputs.scan_image }}
-          grype-version: ${{ steps.grype-version-check.outputs.version }}
-          only-fixed: true
-          severity-cutoff: high
-          fail-build: true
-
       # 2. Antivirus / Malware Scan (ClamAV with definition caching)
       - name: Get current date
         id: date
@@ -316,7 +307,7 @@ jobs:
 
       - name: Antivirus & Malware Scan (ClamAV)
         run: |
-          sudo apt-get update && sudo apt-get install -y clamav
+          sudo apt-get update && sudo apt-get install -y --no-install-recommends clamav clamav-freshclam
           sudo systemctl stop clamav-freshclam.service || true
 
           echo "=== ClamAV Version Check ==="

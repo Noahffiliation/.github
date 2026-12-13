@@ -70,14 +70,28 @@ jobs:
 
       - name: Check Formatting (Prettier / Biome)
         continue-on-error: true
-        run: npx prettier --check . || npm run format-check
+        run: |
+          if [ -x ./node_modules/.bin/prettier ]; then
+            ./node_modules/.bin/prettier --check .
+          elif [ -f ./node_modules/prettier/bin/prettier.cjs ]; then
+            node ./node_modules/prettier/bin/prettier.cjs --check .
+          else
+            npm run format-check
+          fi
 
       - name: Run Linter (ESLint)
         run: npm run lint
 
       - name: Run Type Check (TypeScript)
         continue-on-error: true
-        run: npx tsc --noEmit || npm run type-check
+        run: |
+          if [ -x ./node_modules/.bin/tsc ]; then
+            ./node_modules/.bin/tsc --noEmit
+          elif [ -f ./node_modules/typescript/bin/tsc ]; then
+            node ./node_modules/typescript/bin/tsc --noEmit
+          else
+            npm run type-check
+          fi
 
   test:
     name: Test & Coverage
@@ -313,6 +327,7 @@ jobs:
           output-file: 'grype-results.sarif'
           severity-cutoff: high
           only-fixed: true
+          fail-build: true
           cache-db: true
           add-cpes-if-none: true
 
@@ -333,18 +348,6 @@ jobs:
           path: grype-results.sarif
           retention-days: 14
 
-      - name: Verify No Fixable High or Critical Vulnerabilities
-        uses: anchore/scan-action@11983a512817154c80a9db660c1a184be7513ed6 # v7.4.3
-        env:
-          GRYPE_DB_MAX_UPDATE_CHECK_FREQUENCY: 0s
-          GRYPE_DB_AUTO_UPDATE: "true"
-        with:
-          image: ${{ steps.img-config.outputs.scan_image }}
-          grype-version: ${{ steps.grype-version-check.outputs.version }}
-          only-fixed: true
-          severity-cutoff: high
-          fail-build: true
-
       # 2. Antivirus / Malware Scan (ClamAV with definition caching)
       - name: Get current date
         id: date
@@ -360,7 +363,7 @@ jobs:
 
       - name: Antivirus & Malware Scan (ClamAV)
         run: |
-          sudo apt-get update && sudo apt-get install -y clamav
+          sudo apt-get update && sudo apt-get install -y --no-install-recommends clamav clamav-freshclam
           sudo systemctl stop clamav-freshclam.service || true
 
           echo "=== ClamAV Version Check ==="
