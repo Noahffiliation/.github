@@ -242,7 +242,33 @@ jobs:
           cache-from: type=gha
           cache-to: type=gha,mode=max
 
-      # 1. Grype Vulnerability & Security Scanner (Scans registry image or local daemon directly)
+      # 1. Generate Software Bill of Materials (SBOM) Once via Syft (Syft JSON for Grype + SPDX JSON artifact)
+      - name: Install Syft
+        id: install-syft
+        uses: anchore/sbom-action/download-syft@dfcb83b97731532d72be422cbc51ee64adb6fd56 # v0.24.4
+
+      - name: Generate SBOM (Syft JSON & SPDX JSON)
+        env:
+          SYFT_CHECK_FOR_APP_UPDATE: "false"
+          SYFT_CMD: ${{ steps.install-syft.outputs.cmd }}
+          SCAN_IMAGE: ${{ steps.img-config.outputs.scan_image }}
+        run: |
+          "$SYFT_CMD" scan "$SCAN_IMAGE" \
+            --scope all-layers \
+            -o syft-json=container-sbom.syft.json \
+            -o spdx-json=container-sbom.spdx.json
+
+      - name: Upload SBOM Artifact
+        if: always() && hashFiles('container-sbom.spdx.json') != ''
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: container-sbom
+          path: |
+            container-sbom.spdx.json
+            container-sbom.syft.json
+          retention-days: 14
+
+      # 2. Grype Vulnerability & Security Scanner (Scans lossless Syft JSON SBOM)
       - name: Check Grype Version and Updates
         id: grype-version-check
         env:
@@ -265,7 +291,7 @@ jobs:
           GRYPE_DB_MAX_UPDATE_CHECK_FREQUENCY: 0s
           GRYPE_DB_AUTO_UPDATE: "true"
         with:
-          image: ${{ steps.img-config.outputs.scan_image }}
+          sbom: 'container-sbom.syft.json'
           grype-version: ${{ steps.grype-version-check.outputs.version }}
           output-format: 'sarif'
           output-file: 'grype-results.sarif'
@@ -292,7 +318,7 @@ jobs:
           path: grype-results.sarif
           retention-days: 14
 
-      # 2. Antivirus / Malware Scan (ClamAV with definition caching)
+      # 3. Antivirus / Malware Scan (ClamAV with definition caching)
       - name: Get current date
         id: date
         run: echo "date=$(date +%Y-%m-%d)" >> "$GITHUB_OUTPUT"
@@ -354,18 +380,3 @@ jobs:
             echo "ClamAV database not loaded, skipping offline signature scan."
           fi
           rm -f container-image.tar
-
-      # 3. Generate Software Bill of Materials (SBOM) via Syft
-      - name: Generate SBOM (SPDX JSON format)
-        uses: anchore/sbom-action@dfcb83b97731532d72be422cbc51ee64adb6fd56 # v0.24.4
-        with:
-          image: ${{ steps.img-config.outputs.scan_image }}
-          format: 'spdx-json'
-          output-file: 'container-sbom.spdx.json'
-
-      - name: Upload SBOM Artifact
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: container-sbom
-          path: container-sbom.spdx.json
-          retention-days: 14
